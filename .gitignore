@@ -1,0 +1,30 @@
+# === Java / Maven ===
+backend/target/
+*.class
+*.jar
+*.war
+*.ear
+*.log
+hs_err_pid*
+
+# === Node.js / Frontend ===
+node_modules/
+frontend/dist/
+*.local
+
+# === IDE ===
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# === OS ===
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# === Env / Secrets ===
+.env
+.env.*
+!.env.example
