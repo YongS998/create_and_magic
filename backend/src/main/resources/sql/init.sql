@@ -75,3 +75,25 @@ CREATE TABLE IF NOT EXISTS pet_heart (
     INDEX idx_date (date),
     UNIQUE INDEX uk_user_char_date (user_id, character_name, date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='宠物之心记录表';
+
+CREATE TABLE IF NOT EXISTS furnace_category (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+    name VARCHAR(100) NOT NULL COMMENT '分类名称',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '排序权重',
+    created_at DATETIME NOT NULL COMMENT '创建时间',
+    updated_at DATETIME NOT NULL COMMENT '更新时间',
+    deleted INT NOT NULL DEFAULT 0 COMMENT '逻辑删除标志'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='熔炉分类表';
+
+CREATE TABLE IF NOT EXISTS furnace_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+    category_id BIGINT NOT NULL COMMENT '关联熔炉分类ID',
+    smelt_material VARCHAR(100) NOT NULL COMMENT '熔炼材料名称',
+    fuel_name VARCHAR(100) NOT NULL COMMENT '燃料名称',
+    fuel_count INT NOT NULL DEFAULT 0 COMMENT '熔炼一组所需燃料数量',
+    remark VARCHAR(200) DEFAULT NULL COMMENT '备注',
+    created_at DATETIME NOT NULL COMMENT '创建时间',
+    updated_at DATETIME NOT NULL COMMENT '更新时间',
+    deleted INT NOT NULL DEFAULT 0 COMMENT '逻辑删除标志',
+    INDEX idx_category_id (category_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='熔炉时间管理表';

@@ -37,6 +37,20 @@ const menuOptions = [
   {
     label: '宠物之心',
     key: '/pet-heart'
+  },
+  {
+    label: '熔炉工厂',
+    key: 'furnace',
+    children: [
+      {
+        label: '熔炉分类',
+        key: '/furnace-category'
+      },
+      {
+        label: '熔炉时间',
+        key: '/furnace-record'
+      }
+    ]
   }
 ]
 

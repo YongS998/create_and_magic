@@ -43,6 +43,18 @@ const routes: RouteRecordRaw[] = [
     name: 'PetHeart',
     component: () => import('../views/PetHeart.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/furnace-category',
+    name: 'FurnaceCategory',
+    component: () => import('../views/FurnaceCategory.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/furnace-record',
+    name: 'FurnaceRecord',
+    component: () => import('../views/FurnaceRecord.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 
