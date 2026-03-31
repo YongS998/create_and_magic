@@ -39,4 +39,10 @@ public class GameGoalController {
         gameGoalService.deleteGoal(id);
         return ResponseEntity.ok("删除成功");
     }
+
+    @PostMapping("/prediction")
+    public ResponseEntity<String> predictGoal(){
+        String result = gameGoalService.predictGoal();
+        return ResponseEntity.ok(result);
+    }
 }

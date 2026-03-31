@@ -13,8 +13,8 @@ const registerFormRef = ref()
 const loading = ref(false)
 
 const loginForm = ref({
-  username: '',
-  password: ''
+  username: '沉眠之海',
+  password: 'tthszyyzqs'
 })
 
 const registerForm = ref({

@@ -25,7 +25,10 @@ const naive = create({
     'NDialogProvider',
     'NDialog',
     'NTabs',
-    'NTabPane'
+    'NTabPane',
+    'NAlert',
+    'NSteps',
+    'NStep'
   ]
 })
 

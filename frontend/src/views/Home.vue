@@ -88,14 +88,15 @@ const initChart = () => {
 
   chartInstance = echarts.init(chartRef.value)
 
-  const dates = records.value.map(r => r.date)
-  const balances: number[] = []
-  let currentBalance = 0
+  // 1. 先对记录按日期升序排序（旧 -> 新）
+  const sortedRecords = [...records.value].sort((a, b) =>
+      new Date(a.date).getTime() - new Date(b.date).getTime()
+  )
 
-  records.value.forEach(record => {
-    currentBalance += record.balanceChange
-    balances.push(currentBalance)
-  })
+  const dates = sortedRecords.map(r => r.date)
+
+  // 如果你的 record 里直接存储的是当前余额（而不是变化量），则改为：
+  const balances = sortedRecords.map(r => r.balanceChange)
 
   const option = {
     title: {

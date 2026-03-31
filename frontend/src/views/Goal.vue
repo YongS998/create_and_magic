@@ -3,6 +3,7 @@ import { ref, onMounted, computed, h } from 'vue'
 import { NCard, NButton, NSpace, NModal, NForm, NFormItem, NInput, NInputNumber, NSelect, NProgress, NTag, NPopconfirm, NGrid, NGi, NStatistic, NSpin, NRadioGroup, NRadio } from 'naive-ui'
 import { useMessage } from 'naive-ui'
 import request from '../utils/request'
+import { marked } from 'marked'
 
 const message = useMessage()
 
@@ -36,6 +37,10 @@ const showModal = ref(false)
 const isEdit = ref(false)
 const saving = ref(false)
 const currentEditId = ref<number | null>(null)
+const predicting = ref(false)
+const predictionTip = ref('正在分析您的目标数据...')
+const predictionResult = ref('')
+const showPrediction = ref(false)
 
 const goalTypeOptions = [
   { label: '🎁 开礼盒', value: 1 },
@@ -190,6 +195,47 @@ const fetchGoals = async () => {
 onMounted(() => {
   fetchGoals()
 })
+
+const pinnedGoal = computed(() => goals.value.find(g => g.isPinned === 1))
+
+const predictionHtml = computed(() => {
+  if (!predictionResult.value) return ''
+  return marked(predictionResult.value) as string
+})
+
+const handlePredict = async () => {
+  if (!pinnedGoal.value) {
+    message.warning('请先设置一个置顶目标')
+    return
+  }
+  predicting.value = true
+  predictionResult.value = ''
+  showPrediction.value = true
+
+  const tips = [
+    '正在分析您的目标数据...',
+    '正在查询近7天金币收入趋势...',
+    '正在计算目标完成进度...',
+    'AI 正在生成预测建议...',
+    '即将完成，请稍候...'
+  ]
+  let tipIndex = 0
+  const tipTimer = setInterval(() => {
+    tipIndex = (tipIndex + 1) % tips.length
+    predictionTip.value = tips[tipIndex]
+  }, 3000)
+
+  try {
+    const response = await request.post('/goal/prediction')
+    predictionResult.value = response
+  } catch (error) {
+    message.error('预测失败，请稍后重试')
+    showPrediction.value = false
+  } finally {
+    clearInterval(tipTimer)
+    predicting.value = false
+  }
+}
 </script>
 
 <template>
@@ -291,6 +337,9 @@ onMounted(() => {
                 <NButton size="small" :type="goal.isPinned === 1 ? 'warning' : 'default'" @click="handleTogglePin(goal)">
                   {{ goal.isPinned === 1 ? '取消置顶' : '📌 置顶' }}
                 </NButton>
+                <NButton v-if="goal.isPinned === 1" size="small" type="info" @click="handlePredict" :loading="predicting">
+                  🤖 AI 预测
+                </NButton>
                 <NButton size="small" @click="openEditModal(goal)">编辑</NButton>
                 <NPopconfirm @positive-click="handleDelete(goal.id)">
                   <template #trigger>
@@ -299,6 +348,36 @@ onMounted(() => {
                   确定删除这个目标吗？
                 </NPopconfirm>
               </NSpace>
+            </NSpace>
+          </NCard>
+
+          <NCard
+            v-if="pinnedGoal && showPrediction"
+            :bordered="false"
+            style="background: linear-gradient(135deg, #f0f7ff 0%, #e8f4fd 100%)"
+          >
+            <NSpace vertical :size="12">
+              <NSpace align="center" :size="8">
+                <span style="font-size: 16px; font-weight: bold">🤖 AI 目标预测</span>
+                <NButton text size="tiny" @click="showPrediction = false" style="margin-left: auto; color: #999">✕ 关闭</NButton>
+              </NSpace>
+
+              <div v-if="predicting" style="padding: 24px 0; text-align: center">
+                <NSpin :show="true" size="medium" />
+                <p style="margin-top: 16px; color: #666; font-size: 14px">{{ predictionTip }}</p>
+                <NProgress
+                  type="line"
+                  :percentage="100"
+                  :height="6"
+                  :border-radius="3"
+                  color="#2080f0"
+                  status="info"
+                  processing
+                  style="margin-top: 16px"
+                />
+              </div>
+
+              <div v-else-if="predictionResult" class="prediction-content" v-html="predictionHtml"></div>
             </NSpace>
           </NCard>
         </NSpace>
@@ -387,4 +466,65 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.prediction-content :deep(h1),
+.prediction-content :deep(h2),
+.prediction-content :deep(h3) {
+  margin: 16px 0 8px;
+  font-weight: 600;
+}
+
+.prediction-content :deep(h1) {
+  font-size: 20px;
+}
+
+.prediction-content :deep(h2) {
+  font-size: 17px;
+}
+
+.prediction-content :deep(h3) {
+  font-size: 15px;
+}
+
+.prediction-content :deep(p) {
+  margin: 8px 0;
+  line-height: 1.8;
+  color: #333;
+}
+
+.prediction-content :deep(ul),
+.prediction-content :deep(ol) {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+
+.prediction-content :deep(li) {
+  line-height: 1.8;
+  margin: 4px 0;
+  color: #333;
+}
+
+.prediction-content :deep(strong) {
+  color: #18a058;
+}
+
+.prediction-content :deep(blockquote) {
+  border-left: 4px solid #2080f0;
+  padding: 8px 16px;
+  margin: 12px 0;
+  background: rgba(32, 128, 240, 0.05);
+  border-radius: 0 8px 8px 0;
+}
+
+.prediction-content :deep(code) {
+  background: #f5f5f5;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.prediction-content :deep(hr) {
+  border: none;
+  border-top: 1px solid #e0e0e0;
+  margin: 16px 0;
+}
 </style>

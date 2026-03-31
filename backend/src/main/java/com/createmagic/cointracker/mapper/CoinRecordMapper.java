@@ -16,4 +16,7 @@ public interface CoinRecordMapper extends BaseMapper<CoinRecord> {
 
   @Select("SELECT * FROM coin_record WHERE user_id = #{userId} AND date = #{date}")
   CoinRecord findByUserIdAndDate(@Param("userId") Long userId, @Param("date") LocalDate date);
+
+  @Select("select avg(balance_change) from coin_record where user_id = #{userId} and date >= curdate() - interval 7 day")
+  Long findAverageBalanceByWeek(@Param("userId")Long userId);
 }

@@ -64,14 +64,13 @@ public class CoinRecordService {
     private Long getYesterdayBalance(Long userId, LocalDate currentDate) {
         LambdaQueryWrapper<CoinRecord> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(CoinRecord::getUserId, userId)
-                .lt(CoinRecord::getDate, currentDate)
+                .eq(CoinRecord::getDate, currentDate.minusDays(1L))
                 .orderByDesc(CoinRecord::getDate)
                 .last("LIMIT 1");
         CoinRecord previousRecord = coinRecordMapper.selectOne(queryWrapper);
 
         if (previousRecord != null) {
-            UserInfo userInfo = userInfoMapper.selectById(userId);
-            return userInfo.getTotalBalance() - previousRecord.getBalanceChange();
+            return previousRecord.getBalanceChange();
         }
 
         return 0L;

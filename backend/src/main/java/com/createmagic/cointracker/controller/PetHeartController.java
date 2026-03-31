@@ -43,4 +43,16 @@ public class PetHeartController {
         petHeartService.delete(id);
         return ResponseEntity.ok("删除成功");
     }
+
+    @PostMapping("/ai/batch/generate")
+    public ResponseEntity<List<Map<String,Object>>> aiBatchGenerate(@RequestBody Map<String,String> body){
+        List<Map<String,Object>> petHeartList = petHeartService.aiBatchGenerate(body.get("message"));
+        return ResponseEntity.ok(petHeartList);
+    }
+
+    @PostMapping("/batch/add")
+    public ResponseEntity<String> batchAdd(@RequestBody List<PetHeartDTO> petHeartDTOS){
+        petHeartService.batchAdd(petHeartDTOS);
+        return ResponseEntity.ok("批量添加宠物之心获取记录成功");
+    }
 }

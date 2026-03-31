@@ -11,6 +11,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String,String>> handleException(Exception e){
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", e.getMessage()));
+    }
+
     @ExceptionHandler(NotLoginException.class)
     public ResponseEntity<Map<String, String>> handleNotLogin(NotLoginException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

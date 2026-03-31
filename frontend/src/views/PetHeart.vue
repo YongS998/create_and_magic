@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, h } from 'vue'
-import { NCard, NButton, NSpace, NForm, NFormItem, NInput, NDatePicker, NPopconfirm, NGrid, NGi, NStatistic, NSpin, NTabs, NTabPane, NInputNumber, NDataTable, NTag } from 'naive-ui'
+import { NCard, NButton, NSpace, NForm, NFormItem, NInput, NDatePicker, NPopconfirm, NGrid, NGi, NStatistic, NSpin, NTabs, NTabPane, NInputNumber, NDataTable, NTag, NAlert, NSteps, NStep } from 'naive-ui'
 import { useMessage } from 'naive-ui'
 import * as echarts from 'echarts'
 import request from '../utils/request'
@@ -26,6 +26,12 @@ interface CharRank {
   count: number
 }
 
+interface AiParsedItem {
+  character_name: string
+  count: number
+  account_remark?: string
+}
+
 const records = ref<PetHeartRecord[]>([])
 const dailyStats = ref<DailyStat[]>([])
 const charRanking = ref<CharRank[]>([])
@@ -43,6 +49,12 @@ const form = ref({
   count: 1,
   accountRemark: '牛之心'
 })
+
+const aiMessage = ref('')
+const aiParsing = ref(false)
+const aiParsedList = ref<AiParsedItem[]>([])
+const aiBatchSaving = ref(false)
+const aiStep = ref(1)
 
 const groupedByDate = computed(() => {
   const map = new Map<string, PetHeartRecord[]>()
@@ -121,7 +133,6 @@ const handleAdd = async () => {
     message.success('添加成功')
     form.value.characterName = ''
     form.value.count = 1
-    form.value.accountRemark = ''
     await fetchAll()
     updateChart()
   } catch (error) {
@@ -139,6 +150,74 @@ const handleDelete = async (id: number) => {
     updateChart()
   } catch (error) {
     message.error('删除失败')
+  }
+}
+
+const handleAiParse = async () => {
+  if (!aiMessage.value.trim()) {
+    message.warning('请输入宠物之心获取描述')
+    return
+  }
+  aiParsing.value = true
+  try {
+    const res = await request.post('/pet-heart/ai/batch/generate', { message: aiMessage.value.trim() })
+    aiParsedList.value = (res as AiParsedItem[]).map(item => ({
+      character_name: item.character_name || '',
+      count: item.count || 1,
+      account_remark: item.account_remark || ''
+    }))
+    aiStep.value = 2
+    message.success('AI 解析完成，请确认或修改后保存')
+  } catch (error) {
+    message.error('AI 解析失败，请重试')
+  } finally {
+    aiParsing.value = false
+  }
+}
+
+const handleAiBack = () => {
+  aiStep.value = 1
+  aiParsedList.value = []
+}
+
+const handleAiRemoveItem = (index: number) => {
+  aiParsedList.value.splice(index, 1)
+}
+
+const handleAiAddItem = () => {
+  aiParsedList.value.push({
+    character_name: '',
+    count: 1,
+    account_remark: ''
+  })
+}
+
+const handleAiBatchSave = async () => {
+  const validItems = aiParsedList.value.filter(item => item.character_name.trim())
+  if (validItems.length === 0) {
+    message.warning('至少需要一条有效记录')
+    return
+  }
+  aiBatchSaving.value = true
+  try {
+    const dateStr = formatDateParam(form.value.date)
+    const dtoList = validItems.map(item => ({
+      date: dateStr,
+      characterName: item.character_name.trim(),
+      count: item.count || 1,
+      accountRemark: item.account_remark?.trim() || null
+    }))
+    await request.post('/pet-heart/batch/add', dtoList)
+    message.success('批量添加成功')
+    aiStep.value = 1
+    aiMessage.value = ''
+    aiParsedList.value = []
+    await fetchAll()
+    updateChart()
+  } catch (error) {
+    message.error('批量添加失败')
+  } finally {
+    aiBatchSaving.value = false
   }
 }
 
@@ -227,6 +306,58 @@ onUnmounted(() => {
   <div style="max-width: 1000px; margin: 0 auto">
     <NCard title="宠物之心记录" :bordered="false">
       <NSpace vertical size="large">
+        <NCard title="AI 智能录入" :bordered="false" style="background: linear-gradient(135deg, #f0f5ff 0%, #f5f0ff 100%)">
+          <NSteps :current="aiStep" style="margin-bottom: 20px">
+            <NStep title="输入描述" description="用自然语言描述获取情况" />
+            <NStep title="确认并保存" description="检查并修改解析结果" />
+          </NSteps>
+
+          <template v-if="aiStep === 1">
+            <NForm label-placement="left" label-width="80">
+              <NFormItem label="日期">
+                <NDatePicker v-model:value="form.date" type="date" style="width: 180px" />
+              </NFormItem>
+              <NFormItem label="描述">
+                <NInput
+                  v-model:value="aiMessage"
+                  type="textarea"
+                  placeholder="用自然语言描述宠物之心的获取情况，例如：终有结果获得了牛之心，迷路的小鹿获得了2个水豚之心"
+                  :autosize="{ minRows: 2, maxRows: 5 }"
+                />
+              </NFormItem>
+              <NFormItem>
+                <NButton type="primary" @click="handleAiParse" :loading="aiParsing">
+                  AI 解析
+                </NButton>
+              </NFormItem>
+            </NForm>
+          </template>
+
+          <template v-else>
+            <NAlert type="info" title="AI 解析结果" style="margin-bottom: 12px">
+              以下为 AI 解析出的记录，你可以直接修改角色名、次数和备注，确认无误后点击批量保存。
+            </NAlert>
+            <div v-for="(item, index) in aiParsedList" :key="index"
+              style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px; background: #fff; border-radius: 6px; border: 1px solid #e8e8e8"
+            >
+              <span style="color: #999; font-size: 12px; min-width: 24px">{{ index + 1 }}</span>
+              <NInput v-model:value="item.character_name" placeholder="角色名" style="width: 140px" size="small" />
+              <NInputNumber v-model:value="item.count" :min="1" placeholder="次数" style="width: 90px" size="small" />
+              <NInput v-model:value="item.account_remark" placeholder="备注(如牛之心)" style="width: 130px" size="small" />
+              <NButton size="tiny" type="error" quaternary @click="handleAiRemoveItem(index)">删除</NButton>
+            </div>
+            <NSpace style="margin-top: 12px">
+              <NButton size="small" @click="handleAiAddItem">+ 添加一条</NButton>
+            </NSpace>
+            <NSpace style="margin-top: 16px" justify="end">
+              <NButton @click="handleAiBack">上一步</NButton>
+              <NButton type="primary" @click="handleAiBatchSave" :loading="aiBatchSaving">
+                批量保存 ({{ aiParsedList.filter(i => i.character_name.trim()).length }} 条)
+              </NButton>
+            </NSpace>
+          </template>
+        </NCard>
+
         <NCard title="快速录入" :bordered="false" style="background: #f5f5f5">
           <NForm :model="form" label-placement="left" label-width="80" inline>
             <NFormItem label="日期">
