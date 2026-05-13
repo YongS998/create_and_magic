@@ -1,55 +1,71 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { NLayout, NLayoutHeader, NLayoutContent, NMenu, NConfigProvider, NMessageProvider, NButton, NSpace, zhCN, dateZhCN } from 'naive-ui'
-import request from './utils/request'
+import { darkTheme, NConfigProvider, NMessageProvider } from 'naive-ui'
+import { zhCN, dateZhCN } from 'naive-ui'
 
 const router = useRouter()
 const route = useRoute()
 
 const username = ref(localStorage.getItem('username') || '')
+const sidebarCollapsed = ref(false)
 
-const isLoggedIn = computed(() => !!localStorage.getItem('token'))
+// Theme state
+const STORAGE_KEY = 'theme-preference'
+const theme = ref<'dark' | 'light'>(
+  (localStorage.getItem(STORAGE_KEY) as 'dark' | 'light') || 'dark'
+)
+const naiveTheme = computed(() => theme.value === 'dark' ? darkTheme : null)
+
+function setThemeAttribute(t: 'dark' | 'light') {
+  document.documentElement.setAttribute('data-theme', t)
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#0c0e1a' : '#f5f0e8')
+}
+
+function toggleTheme() {
+  const newTheme = theme.value === 'dark' ? 'light' : 'dark'
+  theme.value = newTheme
+  localStorage.setItem(STORAGE_KEY, newTheme)
+  setThemeAttribute(newTheme)
+}
+
+// Apply theme on mount
+setThemeAttribute(theme.value)
 
 const showLayout = computed(() => route.path !== '/login')
 
-const menuOptions = [
+const navGroups = [
   {
-    label: '首页',
-    key: '/'
+    label: '概览',
+    items: [
+      { label: '首页', icon: '◈', key: '/' },
+      { label: '记账', icon: '◎', key: '/record' },
+      { label: '历史记录', icon: '◉', key: '/history' }
+    ]
   },
   {
-    label: '记账',
-    key: '/record'
+    label: '游戏进度',
+    items: [
+      { label: '游戏目标', icon: '◆', key: '/goal' },
+      { label: '传说任务', icon: '◇', key: '/legendary' },
+      { label: '宠物之心', icon: '♥', key: '/pet-heart' },
+      { label: '角色管理', icon: '♢', key: '/character' }
+    ]
   },
   {
-    label: '历史记录',
-    key: '/history'
+    label: '熔炉工坊',
+    items: [
+      { label: '熔炉分类', icon: '▣', key: '/furnace-category' },
+      { label: '熔炉时间', icon: '▤', key: '/furnace-record' }
+    ]
   },
   {
-    label: '游戏目标',
-    key: '/goal'
-  },
-  {
-    label: '传说任务',
-    key: '/legendary'
-  },
-  {
-    label: '宠物之心',
-    key: '/pet-heart'
-  },
-  {
-    label: '熔炉工厂',
-    key: 'furnace',
-    children: [
-      {
-        label: '熔炉分类',
-        key: '/furnace-category'
-      },
-      {
-        label: '熔炉时间',
-        key: '/furnace-record'
-      }
+    label: '钓鱼机器人',
+    items: [
+      { label: '诱饵球配方', icon: '▥', key: '/fishing-bait-recipe' },
+      { label: '机器人位置', icon: '▦', key: '/fishing-robot-position' },
+      { label: '钓鱼记录', icon: '▧', key: '/fishing-robot-record' }
     ]
   }
 ]
@@ -63,12 +79,13 @@ watch(() => route.path, (path) => {
   }
 })
 
-const handleMenuSelect = (key: string) => {
+const handleNavClick = (key: string) => {
   activeKey.value = key
   router.push(key)
 }
 
 const handleLogout = async () => {
+  const { default: request } = await import('./utils/request')
   try {
     await request.post('/auth/logout')
   } catch (e) {
@@ -83,34 +100,347 @@ const handleLogout = async () => {
 </script>
 
 <template>
-  <NConfigProvider :locale="zhCN" :date-locale="dateZhCN">
+  <NConfigProvider :locale="zhCN" :date-locale="dateZhCN" :theme="naiveTheme">
     <NMessageProvider>
-      <NLayout v-if="!showLayout" style="min-height: 100vh">
-        <NLayoutContent>
+      <!-- Login page - no shell -->
+      <div v-if="!showLayout" class="login-shell">
+        <RouterView />
+      </div>
+
+      <!-- Main app shell -->
+      <div v-else class="app-shell">
+        <!-- Sidebar -->
+        <aside class="sidebar" :class="{ collapsed: sidebarCollapsed }">
+          <div class="sidebar__header">
+            <div class="sidebar__logo" @click="router.push('/')">
+              <span class="sidebar__logo-icon">✦</span>
+              <span class="sidebar__logo-text" v-show="!sidebarCollapsed">魔法手札</span>
+            </div>
+            <button class="sidebar__toggle" @click="sidebarCollapsed = !sidebarCollapsed">
+              {{ sidebarCollapsed ? '▶' : '◀' }}
+            </button>
+          </div>
+
+          <nav class="sidebar__nav">
+            <div v-for="group in navGroups" :key="group.label" class="nav-group">
+              <div class="nav-group__label" v-show="!sidebarCollapsed">{{ group.label }}</div>
+              <div
+                v-for="item in group.items"
+                :key="item.key"
+                class="nav-item"
+                :class="{ active: activeKey === item.key }"
+                @click="handleNavClick(item.key)"
+              >
+                <span class="nav-item__icon">{{ item.icon }}</span>
+                <span class="nav-item__label" v-show="!sidebarCollapsed">{{ item.label }}</span>
+              </div>
+            </div>
+          </nav>
+
+          <div class="sidebar__footer" v-show="!sidebarCollapsed">
+            <div class="sidebar__user">
+              <span class="sidebar__user-icon">◈</span>
+              <span class="sidebar__user-name">{{ username }}</span>
+            </div>
+            <div class="sidebar__footer-actions">
+              <button class="sidebar__theme-btn" @click="toggleTheme" :title="theme === 'dark' ? '切换亮色主题' : '切换暗色主题'">
+                {{ theme === 'dark' ? '☀' : '☾' }}
+              </button>
+              <button class="sidebar__logout" @click="handleLogout">退出</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main content -->
+        <main class="main-content">
           <RouterView />
-        </NLayoutContent>
-      </NLayout>
-      <NLayout v-else style="min-height: 100vh">
-        <NLayoutHeader bordered style="padding: 16px 24px; display: flex; align-items: center; justify-content: space-between">
-          <NMenu
-            v-model:value="activeKey"
-            mode="horizontal"
-            :options="menuOptions"
-            @update:value="handleMenuSelect"
-            style="flex: 1"
-          />
-          <NSpace align="center" :size="16">
-            <span>{{ username }}</span>
-            <NButton quaternary @click="handleLogout">退出登录</NButton>
-          </NSpace>
-        </NLayoutHeader>
-        <NLayoutContent style="padding: 24px">
-          <RouterView />
-        </NLayoutContent>
-      </NLayout>
+        </main>
+      </div>
     </NMessageProvider>
   </NConfigProvider>
 </template>
 
-<style scoped>
+<style>
+/* ---- App Shell ---- */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+
+/* ---- Sidebar ---- */
+.sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  background: linear-gradient(180deg, #0d0f1e 0%, #0a0c18 100%);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  transition: width 0.3s, min-width 0.3s;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 100;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sidebar.collapsed {
+  width: 60px;
+  min-width: 60px;
+}
+
+.sidebar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sidebar__logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sidebar__logo-icon {
+  font-size: 1.4rem;
+  color: var(--gold);
+  text-shadow: 0 0 12px rgba(201, 168, 76, 0.4);
+  animation: glowPulse 3s ease-in-out infinite;
+}
+
+@keyframes glowPulse {
+  0%, 100% { text-shadow: 0 0 8px rgba(201, 168, 76, 0.3); }
+  50% { text-shadow: 0 0 20px rgba(201, 168, 76, 0.6); }
+}
+
+.sidebar__logo-text {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-gold);
+  letter-spacing: 0.1em;
+}
+
+.sidebar__toggle {
+  background: none;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  transition: all 0.2s;
+}
+
+.sidebar__toggle:hover {
+  color: var(--gold);
+  border-color: var(--border-gold-dim);
+}
+
+/* ---- Navigation ---- */
+.sidebar__nav {
+  flex: 1;
+  padding: 12px 0;
+}
+
+.nav-group {
+  margin-bottom: 8px;
+}
+
+.nav-group__label {
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  padding: 8px 20px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  margin: 2px 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.2s;
+  color: var(--text-secondary);
+  position: relative;
+}
+
+.nav-item:hover {
+  color: var(--text-gold);
+  background: rgba(201, 168, 76, 0.06);
+}
+
+.nav-item.active {
+  color: var(--text-gold-bright);
+  background: rgba(201, 168, 76, 0.1);
+  border: 1px solid var(--border-gold-glow);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 20px;
+  background: var(--gold);
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 8px rgba(201, 168, 76, 0.5);
+}
+
+.nav-item__icon {
+  font-size: 1rem;
+  width: 24px;
+  text-align: center;
+}
+
+.nav-item__label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ---- Sidebar Footer ---- */
+.sidebar__footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sidebar__user-icon {
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
+.sidebar__user-name {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar__theme-btn {
+  background: none;
+  border: 1px solid var(--border-subtle);
+  color: var(--gold);
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  transition: all 0.3s;
+  line-height: 1.4;
+}
+
+.sidebar__theme-btn:hover {
+  border-color: var(--border-gold-dim);
+  transform: scale(1.1);
+}
+
+.sidebar__logout {
+  background: none;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  transition: all 0.2s;
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+}
+
+.sidebar__logout:hover {
+  color: var(--ruby-light);
+  border-color: rgba(192, 64, 80, 0.4);
+}
+
+/* ---- Main Content ---- */
+.main-content {
+  flex: 1;
+  margin-left: var(--sidebar-width);
+  padding: 0;
+  min-height: 100vh;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--bg-main);
+  transition: margin-left 0.3s;
+}
+
+.sidebar.collapsed + .main-content {
+  margin-left: 60px;
+}
+
+/* ---- Page Transition ---- */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+/* ---- Login Shell ---- */
+.login-shell {
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 60px;
+    min-width: 60px;
+  }
+  .sidebar .sidebar__logo-text,
+  .sidebar .nav-item__label,
+  .sidebar .nav-group__label,
+  .sidebar .sidebar__user-name {
+    display: none !important;
+  }
+  .sidebar .sidebar__toggle {
+    display: none;
+  }
+  .main-content {
+    margin-left: 60px;
+  }
+}
 </style>

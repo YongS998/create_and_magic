@@ -10,8 +10,6 @@ import com.createmagic.cointracker.mapper.CoinRecordMapper;
 import com.createmagic.cointracker.mapper.GameGoalMapper;
 import com.createmagic.cointracker.mapper.UserInfoMapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -26,7 +24,6 @@ public class GameGoalService {
     private final GameGoalMapper gameGoalMapper;
     private final UserInfoMapper userInfoMapper;
     private final CoinRecordMapper coinRecordMapper;
-    private final ChatClient client;
 
     public List<GameGoalDTO> listGoals() {
         Long userId = StpUtil.getLoginIdAsLong();
@@ -197,70 +194,5 @@ public class GameGoalService {
         }
 
         return dto;
-    }
-
-    public String predictGoal() {
-        //1.获取近一周的平均金币收入并渲染为字符串
-        long userId = StpUtil.getLoginIdAsLong();
-        Long averageBalance = coinRecordMapper.findAverageBalanceByWeek(userId);
-        String renderAverage = renderAverageBalance(averageBalance);
-
-        //2.查询当前用户的置顶目标并渲染为字符串
-        LambdaQueryWrapper<GameGoal> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(GameGoal::getUserId,userId);
-        queryWrapper.eq(GameGoal::getIsPinned,1L);
-        GameGoal pinnedGoal = gameGoalMapper.selectOne(queryWrapper);
-        if (pinnedGoal == null){
-            throw new RuntimeException("当前用户没有置顶目标，无法预测");
-        }
-        UserInfo userInfo = userInfoMapper.selectById(userId);
-        pinnedGoal.setCurrentCoins(userInfo.getTotalBalance().intValue());
-        String renderGoal = renderGoal(pinnedGoal,averageBalance);
-
-        //3.将渲染后的数据传递给大模型，获取结果
-        String render = renderAverage + renderGoal;
-        ChatResponse chatResponse = client.prompt()
-                .user(render)
-                .call()
-                .chatResponse();
-        String text = chatResponse.getResults().get(1).getOutput().getText();
-
-        //4.将大模型结果反馈给前端
-        return text;
-    }
-
-    private String renderGoal(GameGoal pinnedGoal,Long averageBalance) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("目标类型为：").append(pinnedGoal.getGoalType() == 1?"开礼盒":"攒物资").append("\n");
-        sb.append("目标名称为：").append(pinnedGoal.getGoalName()).append("\n");
-        sb.append("目标物品为：").append(pinnedGoal.getTargetItem()).append("\n");
-        if (pinnedGoal.getGoalType() == 1){
-            sb.append("已开礼盒数为：").append(pinnedGoal.getOpenedCount()).append("\n");
-            sb.append("保底礼盒数为：").append(pinnedGoal.getPityCount()).append("\n");
-            sb.append("每个礼盒所需金币数为：").append(pinnedGoal.getCostPerBox()).append("\n");
-            sb.append("保底所需金币数为：").append(pinnedGoal.getTotalPityCoins()).append("\n");
-            int progress = ((pinnedGoal.getOpenedCount() * pinnedGoal.getCostPerBox()) + pinnedGoal.getCurrentCoins())*100 / pinnedGoal.getTotalPityCoins();
-            sb.append("礼盒抽取进度为：").append(progress).append("%").append("\n");
-            int needed = pinnedGoal.getTotalPityCoins() - pinnedGoal.getCostPerBox() * pinnedGoal.getOpenedCount();
-            sb.append("距离保底还需要：").append(needed).append("金币").append("\n");
-            sb.append("按照每日平均金币收入还需要：").append(needed/averageBalance).append("天").append("\n");
-        }else {
-            sb.append("目标物资数量为:").append(pinnedGoal.getTargetAmount()).append("\n");
-            sb.append("已有目标物资数量为：").append(pinnedGoal.getCurrentAmount()).append("\n");
-            sb.append("目标物资单价为：").append(pinnedGoal.getUnitPrice()).append("金币").append("\n");
-            int progress = (pinnedGoal.getCurrentAmount() * pinnedGoal.getUnitPrice() + pinnedGoal.getCurrentCoins())*100 / (pinnedGoal.getTargetAmount() * pinnedGoal.getUnitPrice());
-            sb.append("目标物资攒取进度为：").append(progress).append("%").append("\n");
-            int needed = (pinnedGoal.getTargetAmount()*pinnedGoal.getUnitPrice())-(pinnedGoal.getCurrentAmount()*pinnedGoal.getUnitPrice());
-            sb.append("距离目标达成还需要：").append(needed).append("金币").append("\n");
-            sb.append("按照每日平均金币收入还需要：").append(needed/averageBalance).append("天").append("\n");
-        }
-
-        sb.append("请根据用户近七天的平均收入，和目标当前进度，预测用户完成当前目标所需时间，以及给出具体建议（比如是否合理、如何加快进度）。用自然、鼓励的语气回复用户。注意：不要编造数据，完全基于数字进行推理。\n");
-        sb.append("如果你完全不了解《创造与魔法》的游戏玩法，请不要虚构不存在的活动或者任务，使用更加大众化的方式提出建议");
-        return sb.toString();
-    }
-
-    private String renderAverageBalance(Long averageBalance) {
-        return "该用户近七天的平均收入为：%s金币\n".formatted(averageBalance);
     }
 }

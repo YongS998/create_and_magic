@@ -40,9 +40,10 @@ public class CoinRecordService {
 
         LocalDate today = LocalDate.now();
         CoinRecord todayRecord = coinRecordMapper.findByUserIdAndDate(userId, today);
+        CoinRecord yesterdayBalance = coinRecordMapper.findByUserIdAndDate(userId, today.minusDays(1L));
 
-        Long yesterdayBalance = getYesterdayBalance(userId, today);
-        Long balanceChange = balance - yesterdayBalance;
+//        Long yesterdayBalance = getYesterdayBalance(userId, today);
+        Long balanceChange = balance - yesterdayBalance.getTodayBalance();
 
         userInfo.setTotalBalance(balance);
         userInfoMapper.updateById(userInfo);
@@ -51,10 +52,12 @@ public class CoinRecordService {
             todayRecord = new CoinRecord();
             todayRecord.setUserId(userId);
             todayRecord.setDate(today);
+            todayRecord.setTodayBalance(balance);
             todayRecord.setBalanceChange(balanceChange);
             coinRecordMapper.insert(todayRecord);
         } else {
             todayRecord.setBalanceChange(balanceChange);
+            todayRecord.setTodayBalance(balance);
             coinRecordMapper.updateById(todayRecord);
         }
 

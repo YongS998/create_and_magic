@@ -55,6 +55,30 @@ const routes: RouteRecordRaw[] = [
     name: 'FurnaceRecord',
     component: () => import('../views/FurnaceRecord.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/character',
+    name: 'Character',
+    component: () => import('../views/Character.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/fishing-bait-recipe',
+    name: 'FishingBaitRecipe',
+    component: () => import('../views/FishingRobotBaitRecipe.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/fishing-robot-position',
+    name: 'FishingRobotPosition',
+    component: () => import('../views/FishingRobotPosition.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/fishing-robot-record',
+    name: 'FishingRobotRecord',
+    component: () => import('../views/FishingRobotRecord.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 

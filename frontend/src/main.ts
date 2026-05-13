@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import { create } from 'naive-ui'
+import './style.css'
 
 const naive = create({
   components: [
@@ -28,7 +29,22 @@ const naive = create({
     'NTabPane',
     'NAlert',
     'NSteps',
-    'NStep'
+    'NStep',
+    'NSelect',
+    'NDatePicker',
+    'NPopconfirm',
+    'NModal',
+    'NProgress',
+    'NGrid',
+    'NGi',
+    'NRadioGroup',
+    'NRadio',
+    'NSpin',
+    'NEmpty',
+    'NScrollbar',
+    'NDropdown',
+    'NBadge',
+    'NIcon'
   ]
 })
 

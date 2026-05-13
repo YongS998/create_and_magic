@@ -20,6 +20,9 @@ public class CoinRecord {
     @TableField("balance_change")
     private Long balanceChange;
 
+    @TableField("today_balance")
+    private Long todayBalance;
+
     @TableField(value = "created_at", fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

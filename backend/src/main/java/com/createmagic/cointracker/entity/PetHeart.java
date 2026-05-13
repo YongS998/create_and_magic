@@ -14,11 +14,11 @@ public class PetHeart {
     @TableField("user_id")
     private Long userId;
 
+    @TableField("character_id")
+    private Long characterId;
+
     @TableField("date")
     private LocalDate date;
-
-    @TableField("character_name")
-    private String characterName;
 
     @TableField("count")
     private Integer count;

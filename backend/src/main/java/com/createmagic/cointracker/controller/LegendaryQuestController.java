@@ -1,5 +1,6 @@
 package com.createmagic.cointracker.controller;
 
+import com.createmagic.cointracker.dto.GameCharacterDTO;
 import com.createmagic.cointracker.dto.LegendaryQuestDTO;
 import com.createmagic.cointracker.service.LegendaryQuestService;
 import lombok.RequiredArgsConstructor;
@@ -18,9 +19,9 @@ public class LegendaryQuestController {
 
     @GetMapping("/list")
     public ResponseEntity<List<LegendaryQuestDTO>> listAll(
-            @RequestParam(required = false) String characterName,
+            @RequestParam(required = false) Long characterId,
             @RequestParam(required = false) String date) {
-        return ResponseEntity.ok(legendaryQuestService.listAll(characterName, date));
+        return ResponseEntity.ok(legendaryQuestService.listAll(characterId, date));
     }
 
     @GetMapping("/list/{date}")
@@ -38,6 +39,16 @@ public class LegendaryQuestController {
         return ResponseEntity.ok(legendaryQuestService.getCharacterRanking());
     }
 
+    @GetMapping("/last-appearance")
+    public ResponseEntity<Map<String, Object>> getLastAppearance() {
+        return ResponseEntity.ok(legendaryQuestService.getLastAppearance());
+    }
+
+    @GetMapping("/characters-without-legendary")
+    public ResponseEntity<List<GameCharacterDTO>> getCharactersWithoutLegendary() {
+        return ResponseEntity.ok(legendaryQuestService.getCharactersWithoutLegendary());
+    }
+
     @PostMapping("/create")
     public ResponseEntity<LegendaryQuestDTO> create(@RequestBody LegendaryQuestDTO dto) {
         return ResponseEntity.ok(legendaryQuestService.create(dto));
@@ -47,5 +58,13 @@ public class LegendaryQuestController {
     public ResponseEntity<String> delete(@PathVariable Long id) {
         legendaryQuestService.delete(id);
         return ResponseEntity.ok("删除成功");
+    }
+
+    @PutMapping("/dispatch/{id}")
+    public ResponseEntity<String> updateDispatch(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        Integer dispatched = body.get("dispatched") != null ? ((Number) body.get("dispatched")).intValue() : null;
+        Long nextCharacterId = body.get("nextCharacterId") != null ? ((Number) body.get("nextCharacterId")).longValue() : null;
+        legendaryQuestService.updateDispatch(id, dispatched, nextCharacterId);
+        return ResponseEntity.ok("更新成功");
     }
 }

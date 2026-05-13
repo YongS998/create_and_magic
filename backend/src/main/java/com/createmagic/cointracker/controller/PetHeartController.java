@@ -1,5 +1,6 @@
 package com.createmagic.cointracker.controller;
 
+import com.createmagic.cointracker.dto.PetHeartBatchDTO;
 import com.createmagic.cointracker.dto.PetHeartDTO;
 import com.createmagic.cointracker.service.PetHeartService;
 import lombok.RequiredArgsConstructor;
@@ -18,9 +19,9 @@ public class PetHeartController {
 
     @GetMapping("/list")
     public ResponseEntity<List<PetHeartDTO>> listAll(
-            @RequestParam(required = false) String characterName,
+            @RequestParam(required = false) Long characterId,
             @RequestParam(required = false) String date) {
-        return ResponseEntity.ok(petHeartService.listAll(characterName, date));
+        return ResponseEntity.ok(petHeartService.listAll(characterId, date));
     }
 
     @GetMapping("/daily-stats")
@@ -31,6 +32,11 @@ public class PetHeartController {
     @GetMapping("/character-ranking")
     public ResponseEntity<List<Map<String, Object>>> getCharacterRanking() {
         return ResponseEntity.ok(petHeartService.getCharacterRanking());
+    }
+
+    @PostMapping("/batch-create")
+    public ResponseEntity<List<PetHeartDTO>> batchCreate(@RequestBody PetHeartBatchDTO dto) {
+        return ResponseEntity.ok(petHeartService.batchCreate(dto));
     }
 
     @PostMapping("/create")
@@ -44,15 +50,4 @@ public class PetHeartController {
         return ResponseEntity.ok("删除成功");
     }
 
-    @PostMapping("/ai/batch/generate")
-    public ResponseEntity<List<Map<String,Object>>> aiBatchGenerate(@RequestBody Map<String,String> body){
-        List<Map<String,Object>> petHeartList = petHeartService.aiBatchGenerate(body.get("message"));
-        return ResponseEntity.ok(petHeartList);
-    }
-
-    @PostMapping("/batch/add")
-    public ResponseEntity<String> batchAdd(@RequestBody List<PetHeartDTO> petHeartDTOS){
-        petHeartService.batchAdd(petHeartDTOS);
-        return ResponseEntity.ok("批量添加宠物之心获取记录成功");
-    }
 }

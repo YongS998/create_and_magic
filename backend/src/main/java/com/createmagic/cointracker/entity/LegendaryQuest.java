@@ -14,17 +14,23 @@ public class LegendaryQuest {
     @TableField("user_id")
     private Long userId;
 
+    @TableField("character_id")
+    private Long characterId;
+
     @TableField("date")
     private LocalDate date;
 
     @TableField("quest_name")
     private String questName;
 
-    @TableField("character_name")
-    private String characterName;
-
     @TableField("account_remark")
     private String accountRemark;
+
+    @TableField("dispatched")
+    private Integer dispatched;
+
+    @TableField("next_character_id")
+    private Long nextCharacterId;
 
     @TableField(value = "created_at", fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
