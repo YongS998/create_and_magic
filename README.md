@@ -98,6 +98,12 @@ mvn spring-boot:run
 
 后端服务运行在 http://localhost:8080
 
+### 环境变量
+
+- `SA_TOKEN_JWT_SECRET`：JWT 签名密钥。`prod` 配置必须设置；`dev` 未设置时每次启动随机生成（重启后需重新登录）。
+- `DB_USERNAME` / `DB_PASSWORD`：`prod` 配置的数据库账号和密码。
+- `SPRING_PROFILES_ACTIVE`：默认 `dev`，生产环境请设置为 `prod`。
+
 ### 4. 启动前端
 
 ```bash

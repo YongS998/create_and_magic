@@ -13,8 +13,8 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 sa-token:
-  # 开发环境的回退密钥；生产环境务必通过 SA_TOKEN_JWT_SECRET 覆盖
-  jwt-secret-key: ${SA_TOKEN_JWT_SECRET:mySecretKeyForJwt1234567890123456}
+  # 未设置 SA_TOKEN_JWT_SECRET 时每次启动随机生成（重启后旧 token 失效）；生产环境必须显式配置
+  jwt-secret-key: ${SA_TOKEN_JWT_SECRET:${random.uuid}}
 
 server:
   port: 8080
