@@ -515,4 +515,21 @@ CREATE TABLE `user_info` (
 INSERT INTO `user_info` VALUES (1, '沉眠之海', 'tthszyyzqs', 7792, 1680, 164, '2026-03-30 11:12:50', '2026-03-30 11:12:50', 0);
 INSERT INTO `user_info` VALUES (2, '枫gg', '123456', 100, 100, 10, '2026-03-31 11:03:26', '2026-03-31 11:03:26', 0);
 
+-- ----------------------------
+-- Table structure for character_dispatch_period
+-- ----------------------------
+DROP TABLE IF EXISTS `character_dispatch_period`;
+CREATE TABLE `character_dispatch_period` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `user_id` bigint NOT NULL COMMENT '所属用户ID',
+  `character_id` bigint NOT NULL COMMENT '角色ID',
+  `start_date` date NOT NULL COMMENT '派遣开始日期',
+  `end_date` date NULL DEFAULT NULL COMMENT '派遣结束日期，NULL=仍在派遣中',
+  `created_at` datetime NOT NULL COMMENT '创建时间',
+  `updated_at` datetime NOT NULL COMMENT '更新时间',
+  `deleted` int NOT NULL DEFAULT 0 COMMENT '逻辑删除标志',
+  PRIMARY KEY (`id`),
+  INDEX `idx_user_character`(`user_id`, `character_id`)
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色派遣期表';
+
 SET FOREIGN_KEY_CHECKS = 1;

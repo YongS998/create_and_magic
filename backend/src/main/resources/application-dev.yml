@@ -1,0 +1,21 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:mysql://localhost:3306/create_and_magic?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+sa-token:
+  # 开发环境的回退密钥；生产环境务必通过 SA_TOKEN_JWT_SECRET 覆盖
+  jwt-secret-key: ${SA_TOKEN_JWT_SECRET:mySecretKeyForJwt1234567890123456}
+
+server:
+  port: 8080
+  forward-headers-strategy: native

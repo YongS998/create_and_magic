@@ -10,6 +10,7 @@ hs_err_pid*
 # === Node.js / Frontend ===
 node_modules/
 frontend/dist/
+backend/src/main/resources/dist/
 *.local
 
 # === IDE ===
@@ -28,3 +29,16 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+
+# === Local build / runtime artifacts ===
+release/
+*.p12
+*.crt
+*.pem
+*.key
+
+# === Local tool state / scratch ===
+.reasonix/
+reasonix.toml
+unlock_jar.ps1
+debug-*.md

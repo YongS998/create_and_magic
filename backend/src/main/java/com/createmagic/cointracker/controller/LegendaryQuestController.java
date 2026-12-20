@@ -44,6 +44,11 @@ public class LegendaryQuestController {
         return ResponseEntity.ok(legendaryQuestService.getLastAppearance());
     }
 
+    @GetMapping("/monthly-stats")
+    public ResponseEntity<Map<String, Object>> getMonthlyStats() {
+        return ResponseEntity.ok(legendaryQuestService.getMonthlyStats());
+    }
+
     @GetMapping("/characters-without-legendary")
     public ResponseEntity<List<GameCharacterDTO>> getCharactersWithoutLegendary() {
         return ResponseEntity.ok(legendaryQuestService.getCharactersWithoutLegendary());

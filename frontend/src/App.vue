@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { darkTheme, NConfigProvider, NMessageProvider } from 'naive-ui'
+import { darkTheme, NConfigProvider, NMessageProvider, NModal } from 'naive-ui'
 import { zhCN, dateZhCN } from 'naive-ui'
+import ModuleSettings from './views/ModuleSettings.vue'
+import request from './utils/request'
 
 const router = useRouter()
 const route = useRoute()
 
 const username = ref(localStorage.getItem('username') || '')
 const sidebarCollapsed = ref(false)
+const showSettingsModal = ref(false)
 
-// Theme state
 const STORAGE_KEY = 'theme-preference'
 const theme = ref<'dark' | 'light'>(
   (localStorage.getItem(STORAGE_KEY) as 'dark' | 'light') || 'dark'
@@ -30,45 +32,101 @@ function toggleTheme() {
   setThemeAttribute(newTheme)
 }
 
-// Apply theme on mount
 setThemeAttribute(theme.value)
 
 const showLayout = computed(() => route.path !== '/login')
 
-const navGroups = [
+interface NavItem {
+  label: string
+  icon: string
+  key: string
+  moduleCode?: string
+}
+
+interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+const navGroups: NavGroup[] = [
   {
     label: '概览',
     items: [
       { label: '首页', icon: '◈', key: '/' },
-      { label: '记账', icon: '◎', key: '/record' },
-      { label: '历史记录', icon: '◉', key: '/history' }
+      { label: '记账', icon: '◎', key: '/record', moduleCode: 'coin_record' },
+      { label: '历史记录', icon: '◉', key: '/history', moduleCode: 'coin_record' },
+      { label: '便签本', icon: '✎', key: '/note' }
     ]
   },
   {
     label: '游戏进度',
     items: [
-      { label: '游戏目标', icon: '◆', key: '/goal' },
-      { label: '传说任务', icon: '◇', key: '/legendary' },
-      { label: '宠物之心', icon: '♥', key: '/pet-heart' },
-      { label: '角色管理', icon: '♢', key: '/character' }
+      { label: '游戏目标', icon: '◆', key: '/goal', moduleCode: 'game_goal' },
+      { label: '传说任务', icon: '◇', key: '/legendary', moduleCode: 'legendary_quest' },
+      { label: '宠物之心', icon: '♥', key: '/pet-heart', moduleCode: 'pet_heart' },
+      { label: '角色管理', icon: '♢', key: '/character', moduleCode: 'character' }
     ]
   },
   {
     label: '熔炉工坊',
     items: [
-      { label: '熔炉分类', icon: '▣', key: '/furnace-category' },
-      { label: '熔炉时间', icon: '▤', key: '/furnace-record' }
+      { label: '熔炉分类', icon: '▣', key: '/furnace-category', moduleCode: 'furnace' },
+      { label: '熔炉时间', icon: '▤', key: '/furnace-record', moduleCode: 'furnace' }
     ]
   },
   {
     label: '钓鱼机器人',
     items: [
-      { label: '诱饵球配方', icon: '▥', key: '/fishing-bait-recipe' },
-      { label: '机器人位置', icon: '▦', key: '/fishing-robot-position' },
-      { label: '钓鱼记录', icon: '▧', key: '/fishing-robot-record' }
+      { label: '诱饵球配方', icon: '▥', key: '/fishing-bait-recipe', moduleCode: 'fishing_robot' },
+      { label: '机器人位置', icon: '▦', key: '/fishing-robot-position', moduleCode: 'fishing_robot' },
+      { label: '钓鱼记录', icon: '▧', key: '/fishing-robot-record', moduleCode: 'fishing_robot' }
+    ]
+  },
+  {
+    label: '战斗复盘',
+    items: [
+      { label: '错误记录', icon: '⚔', key: '/combat-mistake' }
     ]
   }
 ]
+
+const moduleConfigMap = ref<Map<string, { isReadable: number; isWritable: number }>>(new Map())
+const configLoaded = ref(false)
+
+async function loadModuleConfigs() {
+  if (!localStorage.getItem('token')) {
+    configLoaded.value = true
+    return
+  }
+  try {
+    const res = await request.get('/user/config/list')
+    const map = new Map<string, { isReadable: number; isWritable: number }>()
+    if (Array.isArray(res)) {
+      res.forEach((item: { moduleCode: string; isReadable: number; isWritable: number }) => {
+        map.set(item.moduleCode, { isReadable: item.isReadable, isWritable: item.isWritable })
+      })
+    }
+    moduleConfigMap.value = map
+  } catch (e) {
+    console.error('加载模块配置失败:', e)
+  } finally {
+    configLoaded.value = true
+  }
+}
+
+function isItemEnabled(item: NavItem): boolean {
+  if (!item.moduleCode) return true
+  const config = moduleConfigMap.value.get(item.moduleCode)
+  if (!config) return true
+  return config.isReadable === 1 || config.isWritable === 1
+}
+
+const filteredNavGroups = computed(() => {
+  return navGroups.map(group => ({
+    ...group,
+    items: group.items.filter(isItemEnabled)
+  })).filter(group => group.items.length > 0)
+})
 
 const activeKey = ref(route.path)
 
@@ -85,7 +143,6 @@ const handleNavClick = (key: string) => {
 }
 
 const handleLogout = async () => {
-  const { default: request } = await import('./utils/request')
   try {
     await request.post('/auth/logout')
   } catch (e) {
@@ -95,8 +152,33 @@ const handleLogout = async () => {
   localStorage.removeItem('username')
   localStorage.removeItem('userId')
   username.value = ''
+  moduleConfigMap.value = new Map()
+  configLoaded.value = false
   router.push('/login')
 }
+
+function onSettingsSaved() {
+  showSettingsModal.value = false
+  loadModuleConfigs()
+}
+
+function handleApiError(event: Event) {
+  const detail = (event as CustomEvent).detail
+  if (detail?.status === 403) {
+    console.warn('权限拒绝:', detail.message)
+  }
+}
+
+onMounted(() => {
+  if (localStorage.getItem('token')) {
+    loadModuleConfigs()
+  }
+  window.addEventListener('api-error', handleApiError)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('api-error', handleApiError)
+})
 </script>
 
 <template>
@@ -122,19 +204,27 @@ const handleLogout = async () => {
           </div>
 
           <nav class="sidebar__nav">
-            <div v-for="group in navGroups" :key="group.label" class="nav-group">
-              <div class="nav-group__label" v-show="!sidebarCollapsed">{{ group.label }}</div>
-              <div
-                v-for="item in group.items"
-                :key="item.key"
-                class="nav-item"
-                :class="{ active: activeKey === item.key }"
-                @click="handleNavClick(item.key)"
-              >
-                <span class="nav-item__icon">{{ item.icon }}</span>
-                <span class="nav-item__label" v-show="!sidebarCollapsed">{{ item.label }}</span>
-              </div>
+            <!-- Loading state -->
+            <div v-if="!configLoaded" class="nav-loading">
+              <div class="nav-loading__spinner"></div>
+              <span v-show="!sidebarCollapsed" class="nav-loading__text">加载中...</span>
             </div>
+            <!-- Filtered navigation groups -->
+            <template v-else>
+              <div v-for="group in filteredNavGroups" :key="group.label" class="nav-group">
+                <div class="nav-group__label" v-show="!sidebarCollapsed">{{ group.label }}</div>
+                <div
+                  v-for="item in group.items"
+                  :key="item.key"
+                  class="nav-item"
+                  :class="{ active: activeKey === item.key }"
+                  @click="handleNavClick(item.key)"
+                >
+                  <span class="nav-item__icon">{{ item.icon }}</span>
+                  <span class="nav-item__label" v-show="!sidebarCollapsed">{{ item.label }}</span>
+                </div>
+              </div>
+            </template>
           </nav>
 
           <div class="sidebar__footer" v-show="!sidebarCollapsed">
@@ -143,11 +233,23 @@ const handleLogout = async () => {
               <span class="sidebar__user-name">{{ username }}</span>
             </div>
             <div class="sidebar__footer-actions">
+              <button class="sidebar__settings-btn" @click="showSettingsModal = true" title="菜单设置">
+                ⚙
+              </button>
               <button class="sidebar__theme-btn" @click="toggleTheme" :title="theme === 'dark' ? '切换亮色主题' : '切换暗色主题'">
                 {{ theme === 'dark' ? '☀' : '☾' }}
               </button>
               <button class="sidebar__logout" @click="handleLogout">退出</button>
             </div>
+          </div>
+
+          <!-- Collapsed footer -->
+          <div class="sidebar__footer" v-show="sidebarCollapsed" style="flex-direction: column; gap: 6px;">
+            <button class="sidebar__theme-btn" @click="showSettingsModal = true" title="菜单设置">⚙</button>
+            <button class="sidebar__theme-btn" @click="toggleTheme" :title="theme === 'dark' ? '切换亮色主题' : '切换暗色主题'">
+              {{ theme === 'dark' ? '☀' : '☾' }}
+            </button>
+            <button class="sidebar__logout" @click="handleLogout">⎋</button>
           </div>
         </aside>
 
@@ -155,6 +257,20 @@ const handleLogout = async () => {
         <main class="main-content">
           <RouterView />
         </main>
+
+        <!-- Settings Modal -->
+        <NModal
+          v-model:show="showSettingsModal"
+          preset="card"
+          title="菜单设置"
+          style="width: 500px"
+          :mask-closable="false"
+        >
+          <ModuleSettings 
+            @saved="onSettingsSaved"
+            @cancel="showSettingsModal = false"
+          />
+        </NModal>
       </div>
     </NMessageProvider>
   </NConfigProvider>
@@ -366,6 +482,23 @@ const handleLogout = async () => {
   transform: scale(1.1);
 }
 
+.sidebar__settings-btn {
+  background: none;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  transition: all 0.3s;
+}
+
+.sidebar__settings-btn:hover {
+  color: var(--gold);
+  border-color: var(--border-gold-dim);
+  transform: scale(1.1);
+}
+
 .sidebar__logout {
   background: none;
   border: 1px solid var(--border-subtle);
@@ -422,6 +555,35 @@ const handleLogout = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ---- Nav Loading ---- */
+.nav-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 20px;
+  color: var(--text-muted);
+}
+
+.nav-loading__spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.nav-loading__text {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
 }
 
 /* ---- Responsive ---- */

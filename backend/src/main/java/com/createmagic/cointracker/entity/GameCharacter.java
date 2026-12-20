@@ -24,4 +24,7 @@ public class GameCharacter {
 
     @TableField(value = "deleted")
     private Integer deleted;
+
+    @TableField(value = "sort")
+    private Integer sort;
 }

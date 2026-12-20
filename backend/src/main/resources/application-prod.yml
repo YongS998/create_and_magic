@@ -1,0 +1,32 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: jdbc:mysql://your-production-db-host:3306/create_and_magic?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+sa-token:
+  jwt-secret-key: ${SA_TOKEN_JWT_SECRET}
+
+mybatis-plus:
+  configuration:
+    # 生产环境关闭 SQL 日志，减少日志量
+    # 如果需要排查问题，可以临时切换为 StdOutImpl
+    # log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+server:
+  port: 10000
+  forward-headers-strategy: native
+  # 生产环境可启用 SSL（如需要）
+  # ssl:
+  #   key-store: classpath:createAndMagic.p12
+  #   key-store-password: ${SSL_KEYSTORE_PASSWORD}
+  #   key-store-type: PKCS12
+  #   key-alias: tomcat
+
+logging:
+  level:
+    com.createmagic.cointracker: INFO

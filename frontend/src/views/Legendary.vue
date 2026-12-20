@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 const activeTab = ref('records')
-import { useMessage, NSelect, NDatePicker, NDataTable, NModal, NSpin, NEmpty } from 'naive-ui'
+import { useMessage, NSelect, NDatePicker, NDataTable, NModal, NSpin, NEmpty, NPagination } from 'naive-ui'
 import * as echarts from 'echarts'
 import request from '../utils/request'
 
@@ -15,8 +15,21 @@ interface Quest {
 }
 interface DailyStat { date: string; count: number }
 interface CharRank { characterId: number; characterName: string; count: number }
+interface DispatchPeriod { id: number; characterId: number; startDate: string; endDate: string | null }
+interface MonthlyStat {
+  month: string; inProgress: boolean; questCount: number; excludedCount: number; rawCount: number
+  characterDays: number; characterCount: number; avgCharacterCount: number; days: number
+  probability: number | null; perDay: number | null; diffPercent: number | null; threshold: number
+  verdict: string; blankDays: number; maxDrought: number; note: string
+}
+interface MonthlySummary {
+  startMonth: string | null; currentMonth: string; hasPeriods: boolean; baselineRate: number | null
+  totalQuests: number; totalRawQuests: number; excludedTotal: number; totalCharacterDays: number
+  rule: string; anomalies: string[]
+}
 
 const characters = ref<GameCharacter[]>([])
+const periods = ref<DispatchPeriod[]>([])
 const quests = ref<Quest[]>([])
 const dailyStats = ref<DailyStat[]>([])
 const charRanking = ref<CharRank[]>([])
@@ -29,7 +42,28 @@ let chartInstance: echarts.ECharts | null = null
 const filterCharacterId = ref<number | null>(null)
 const filterDate = ref<number | null>(null)
 
-const characterOptions = computed(() => characters.value.map(c => ({ label: c.name, value: c.id })))
+const page = ref(1)
+const pageSize = ref(7)
+
+const monthlyStats = ref<MonthlyStat[]>([])
+const monthlySummary = ref<MonthlySummary | null>(null)
+const monthlyLoading = ref(false)
+
+// 派遣中的角色 = 今天落在某个派遣期内
+const dispatchedCharacterIds = computed(() => {
+  const today = formatDateParam(Date.now())
+  const ids = new Set<number>()
+  periods.value.forEach(p => {
+    const end = p.endDate || '9999-12-31'
+    if (p.startDate <= today && today <= end) ids.add(p.characterId)
+  })
+  return ids
+})
+
+const characterOptionsAll = computed(() => characters.value.map(c => ({ label: c.name, value: c.id })))
+const characterOptions = computed(() =>
+  characters.value.filter(c => dispatchedCharacterIds.value.has(c.id)).map(c => ({ label: c.name, value: c.id })))
+const charactersWithoutPeriod = computed(() => characters.value.filter(c => !dispatchedCharacterIds.value.has(c.id)))
 const questNameOptions = [
   { label: '寒月木', value: '寒月木' },
   { label: '夕阳花', value: '夕阳花' },
@@ -44,14 +78,29 @@ const showNoLegendaryModal = ref(false)
 const charactersWithoutLegendary = ref<{ id: number; name: string }[]>([])
 const loadingNoLegendary = ref(false)
 
+const filteredQuests = computed(() => quests.value.filter(q => {
+  if (filterCharacterId.value && q.characterId !== filterCharacterId.value) return false
+  if (filterDate.value && q.date !== formatDateParam(filterDate.value)) return false
+  return true
+}))
+
 const groupedByDate = computed(() => {
   const map = new Map<string, Quest[]>()
-  quests.value.forEach(q => {
+  filteredQuests.value.forEach(q => {
     if (!map.has(q.date)) map.set(q.date, [])
     map.get(q.date)!.push(q)
   })
   return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0])).map(([date, items]) => ({ date, items }))
 })
+
+const pagedGroups = computed(() => {
+  const start = (page.value - 1) * pageSize.value
+  return groupedByDate.value.slice(start, start + pageSize.value)
+})
+
+watch([filterCharacterId, filterDate, pageSize], () => { page.value = 1 })
+
+const legendaryDays = computed(() => new Set(quests.value.map(q => q.date)).size)
 
 const formatDisplayDate = (dateStr: string) => {
   const parts = dateStr.split('-')
@@ -74,14 +123,26 @@ const fetchCharacters = async () => {
   try { characters.value = await request.get('/character/list') } catch { /* ignore */ }
 }
 
+const fetchPeriods = async () => {
+  try { periods.value = await request.get('/character/dispatch-periods') } catch { /* ignore */ }
+}
+
+const fetchMonthlyStats = async () => {
+  monthlyLoading.value = true
+  try {
+    const res = await request.get('/legendary/monthly-stats')
+    monthlyStats.value = res.months || []
+    monthlySummary.value = res.summary || null
+  } catch { message.error('获取月度统计失败') }
+  finally { monthlyLoading.value = false }
+}
+
 const fetchAll = async () => {
   loading.value = true
   try {
-    const params: Record<string, string | number> = {}
-    if (filterCharacterId.value) params.characterId = filterCharacterId.value
-    if (filterDate.value) params.date = formatDateParam(filterDate.value)
+    // 列表一次拉全量：顶部统计与传说率始终是全量口径，筛选和分页都在前端做
     const [questsRes, statsRes, rankRes, lastRes] = await Promise.all([
-      request.get('/legendary/list', { params }),
+      request.get('/legendary/list'),
       request.get('/legendary/daily-stats'),
       request.get('/legendary/character-ranking'),
       request.get('/legendary/last-appearance')
@@ -91,8 +152,86 @@ const fetchAll = async () => {
   finally { loading.value = false }
 }
 
-const handleSearch = () => { fetchAll() }
-const handleResetFilter = () => { filterCharacterId.value = null; filterDate.value = null; fetchAll() }
+const handleSearch = () => { page.value = 1 }
+const handleResetFilter = () => { filterCharacterId.value = null; filterDate.value = null; page.value = 1 }
+
+// ---------------- 月度统计导出 ----------------
+
+const monthlyColumns = ['月份', '传说数', '派遣号数', '天数', '传说概率', '平均每天', '比平均', '空白天数', '最长无传说', '判定', '说明']
+
+const monthlyRows = computed(() => monthlyStats.value.map(m => [
+  m.month + (m.inProgress ? '（进行中）' : ''),
+  String(m.questCount),
+  String(m.avgCharacterCount),
+  String(m.days),
+  m.probability == null ? '-' : m.probability.toFixed(2) + '%',
+  m.perDay == null ? '-' : m.perDay.toFixed(2) + ' 条',
+  m.diffPercent == null ? '-' : (m.diffPercent > 0 ? '+' : '') + m.diffPercent.toFixed(0) + '%',
+  String(m.blankDays),
+  m.maxDrought + ' 天',
+  m.verdict,
+  m.note
+]))
+
+const summaryLines = () => {
+  const s = monthlySummary.value
+  if (!s) return []
+  return [
+    `数据范围：${s.startMonth || '-'} ~ ${s.currentMonth}，共 ${s.totalQuests} 条传说任务（角色天 ${s.totalCharacterDays}）`,
+    `平均传说概率：${s.baselineRate == null ? '-' : s.baselineRate.toFixed(2) + '%'}（传说数 ÷ 角色天；角色天 = 派遣号数 × 天数）`,
+    `判定规则：${s.rule}`
+  ].concat(s.anomalies.length ? [`判定异常月份：${s.anomalies.join('、')}`] : ['判定异常月份：无'])
+    .concat(s.excludedTotal ? [`另有 ${s.excludedTotal} 条来自未填派遣期的角色，未计入统计`] : [])
+}
+
+const downloadCsv = () => {
+  if (!monthlyStats.value.length) { message.warning('没有可导出的数据'); return }
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  const lines: string[] = ['# 传说任务月度统计']
+  summaryLines().forEach(l => lines.push('# ' + l))
+  lines.push(monthlyColumns.join(','))
+  monthlyRows.value.forEach(r => lines.push(r.map(esc).join(',')))
+  const csv = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  const d = new Date()
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+  a.href = url
+  a.download = `传说任务月度统计_${stamp}.csv`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  message.success('CSV 已下载（Excel 可直接打开）')
+}
+
+const markdownText = () => {
+  const lines: string[] = ['# 传说任务月度统计', '']
+  summaryLines().forEach(l => lines.push('- ' + l))
+  lines.push('', '| ' + monthlyColumns.join(' | ') + ' |')
+  lines.push('|' + monthlyColumns.map(() => '---').join('|') + '|')
+  monthlyRows.value.forEach(r => lines.push('| ' + r.map(v => v.replace(/\|/g, '/')).join(' | ') + ' |'))
+  lines.push('', `> 导出时间：${new Date().toLocaleString('zh-CN')}`)
+  return lines.join('\n')
+}
+
+const copyMarkdown = async () => {
+  if (!monthlyStats.value.length) { message.warning('没有可导出的数据'); return }
+  const text = markdownText()
+  try {
+    await navigator.clipboard.writeText(text)
+    message.success('已复制 Markdown，可直接粘给 AI')
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+    message.success('已复制 Markdown')
+  }
+}
 
 const handleAdd = async () => {
   if (!form.value.questName.trim()) { message.warning('请输入任务名称'); return }
@@ -108,13 +247,13 @@ const handleAdd = async () => {
     message.success('传说任务已记录')
     form.value.questName = '寒月木'
     form.value.accountRemark = ''
-    await fetchAll(); updateChart()
+    await fetchAll(); updateChart(); fetchMonthlyStats()
   } catch { message.error('添加失败') }
   finally { saving.value = false }
 }
 
 const handleDelete = async (id: number) => {
-  try { await request.delete(`/legendary/delete/${id}`); message.success('已删除'); await fetchAll(); updateChart() }
+  try { await request.delete(`/legendary/delete/${id}`); message.success('已删除'); await fetchAll(); updateChart(); fetchMonthlyStats() }
   catch { message.error('删除失败') }
 }
 
@@ -188,7 +327,8 @@ const handleResize = () => chartInstance?.resize()
 let themeObserver: MutationObserver | null = null
 
 onMounted(async () => {
-  await fetchCharacters(); await fetchAll(); await nextTick()
+  await Promise.all([fetchCharacters(), fetchPeriods(), fetchAll(), fetchMonthlyStats()])
+  await nextTick()
   if (dailyStats.value.length > 0) { initChart(); themeObserver = observeTheme() }
   window.addEventListener('resize', handleResize)
 })
@@ -251,13 +391,17 @@ onUnmounted(() => { chartInstance?.dispose(); window.removeEventListener('resize
       <div style="margin-top: 10px; text-align: right">
         <button class="magic-btn magic-btn--small" @click="fetchCharactersWithoutLegendary">查看未出现传说的角色</button>
       </div>
+      <div v-if="charactersWithoutPeriod.length" class="legendary-hint">
+        ⚠ {{ charactersWithoutPeriod.length }} 个角色当前不在派遣中（没填派遣期，或派遣期已结束），不会出现在上面的角色下拉里，也不计入传说率。
+        <router-link to="/character" class="legendary-hint__link">去角色管理填写</router-link>
+      </div>
     </div>
 
     <!-- Filter -->
     <div class="magic-filter" style="margin-bottom: 20px">
       <span class="magic-filter__label">筛选</span>
       <div class="magic-filter__group">
-        <NSelect v-model:value="filterCharacterId" :options="characterOptions" placeholder="角色" style="width: 180px" clearable />
+        <NSelect v-model:value="filterCharacterId" :options="characterOptionsAll" placeholder="角色" style="width: 180px" clearable />
       </div>
       <div class="magic-filter__group">
         <NDatePicker v-model:value="filterDate" type="date" clearable style="width: 160px" />
@@ -275,13 +419,18 @@ onUnmounted(() => { chartInstance?.dispose(); window.removeEventListener('resize
       </div>
       <div class="magic-stat">
         <div class="magic-stat__icon">👥</div>
-        <div class="magic-stat__value">{{ charRanking.length }}</div>
-        <div class="magic-stat__label">角色数</div>
+        <div class="magic-stat__value">{{ characterOptions.length }}</div>
+        <div class="magic-stat__label">派遣中角色</div>
       </div>
       <div class="magic-stat">
         <div class="magic-stat__icon">📅</div>
-        <div class="magic-stat__value">{{ dailyStats.length }}</div>
-        <div class="magic-stat__label">记录天数</div>
+        <div class="magic-stat__value">{{ legendaryDays }}</div>
+        <div class="magic-stat__label">有传说天数</div>
+      </div>
+      <div class="magic-stat">
+        <div class="magic-stat__icon">◈</div>
+        <div class="magic-stat__value">{{ monthlySummary?.baselineRate == null ? '-' : monthlySummary.baselineRate.toFixed(2) + '%' }}</div>
+        <div class="magic-stat__label">平均传说概率</div>
       </div>
     </div>
 
@@ -299,6 +448,7 @@ onUnmounted(() => { chartInstance?.dispose(); window.removeEventListener('resize
         <div class="legendary-tabs__header">
           <button class="legendary-tab" :class="{ active: activeTab === 'records' }" @click="activeTab = 'records'">全部记录</button>
           <button class="legendary-tab" :class="{ active: activeTab === 'ranking' }" @click="activeTab = 'ranking'">角色排行榜</button>
+          <button class="legendary-tab" :class="{ active: activeTab === 'monthly' }" @click="activeTab = 'monthly'">月度统计</button>
         </div>
       </div>
 
@@ -307,7 +457,7 @@ onUnmounted(() => { chartInstance?.dispose(); window.removeEventListener('resize
         <div v-if="loading" class="magic-empty"><div class="magic-empty__icon">◈</div><div class="magic-empty__text">加载中...</div></div>
         <div v-else-if="groupedByDate.length === 0" class="magic-empty"><div class="magic-empty__icon">◇</div><div class="magic-empty__text">暂无记录</div></div>
         <div v-else style="display: flex; flex-direction: column; gap: 12px">
-          <div v-for="group in groupedByDate" :key="group.date" class="legendary-group">
+          <div v-for="group in pagedGroups" :key="group.date" class="legendary-group">
             <div class="legendary-group__head">
               <span class="legendary-group__date">{{ formatDisplayDate(group.date) }}</span>
               <span class="magic-tag magic-tag--gold">{{ group.items.length }} 条</span>
@@ -341,11 +491,58 @@ onUnmounted(() => { chartInstance?.dispose(); window.removeEventListener('resize
             </div>
           </div>
         </div>
+        <div v-if="groupedByDate.length > 0" class="legendary-pager">
+          <NPagination
+            v-model:page="page"
+            v-model:page-size="pageSize"
+            :item-count="groupedByDate.length"
+            :page-sizes="[7, 15, 30]"
+            show-size-picker
+            :page-slot="7"
+          />
+          <span class="legendary-pager__hint">共 {{ groupedByDate.length }} 天 / {{ filteredQuests.length }} 条</span>
+        </div>
       </div>
 
       <!-- Ranking tab -->
       <div v-show="activeTab === 'ranking'">
         <NDataTable :columns="charColumns" :data="charRanking" :bordered="false" size="small" :pagination="false" />
+      </div>
+
+      <!-- Monthly stats tab -->
+      <div v-show="activeTab === 'monthly'">
+        <div class="monthly-toolbar">
+          <div class="monthly-toolbar__summary">
+            <template v-if="monthlySummary">
+              平均传说概率 {{ monthlySummary.baselineRate == null ? '-' : monthlySummary.baselineRate.toFixed(2) + '%' }}
+              · 角色天 {{ monthlySummary.totalCharacterDays }}
+              · 共 {{ monthlySummary.totalQuests }} 条
+            </template>
+          </div>
+          <div class="monthly-toolbar__actions">
+            <button class="magic-btn magic-btn--small" @click="downloadCsv">⤓ 下载 CSV</button>
+            <button class="magic-btn magic-btn--small" @click="copyMarkdown">⧉ 复制 Markdown</button>
+          </div>
+        </div>
+        <div v-if="monthlySummary && !monthlySummary.hasPeriods" class="legendary-hint" style="margin-bottom: 12px">
+          ⚠ 还没有任何派遣期，传说率无法计算。<router-link to="/character" class="legendary-hint__link">去角色管理填写</router-link>
+        </div>
+        <NSpin :show="monthlyLoading">
+          <div v-if="monthlyStats.length === 0" class="magic-empty"><div class="magic-empty__icon">◇</div><div class="magic-empty__text">暂无月度数据</div></div>
+          <div v-else class="monthly-table-wrap">
+            <table class="monthly-table">
+              <thead>
+                <tr><th v-for="c in monthlyColumns" :key="c">{{ c }}</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="(row, i) in monthlyRows" :key="monthlyStats[i].month" :class="'monthly-verdict--' + monthlyStats[i].verdict">
+                  <td v-for="(cell, j) in row" :key="j">{{ cell }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </NSpin>
+        <div v-if="monthlySummary" class="monthly-note">{{ monthlySummary.rule }}</div>
       </div>
     </div>
 
@@ -530,5 +727,102 @@ onUnmounted(() => { chartInstance?.dispose(); window.removeEventListener('resize
 .no-legendary-char span:first-child {
   color: var(--gold);
   font-size: 0.7rem;
+}
+
+.legendary-hint {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgba(212, 165, 116, 0.28);
+  border-radius: var(--radius-md);
+  background: rgba(212, 165, 116, 0.07);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.legendary-hint__link {
+  color: var(--text-gold);
+  margin-left: 6px;
+}
+
+.legendary-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.legendary-pager__hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.monthly-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.monthly-toolbar__summary {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.monthly-toolbar__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.monthly-table-wrap {
+  overflow-x: auto;
+}
+
+.monthly-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.monthly-table th,
+.monthly-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.monthly-table th {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.monthly-table td:last-child,
+.monthly-table th:last-child {
+  white-space: normal;
+  min-width: 240px;
+  color: var(--text-muted);
+}
+
+.monthly-verdict--偏低 td {
+  color: var(--ruby-light);
+}
+
+.monthly-verdict--偏高 td {
+  color: var(--amber);
+}
+
+.monthly-note {
+  margin-top: 12px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
 }
 </style>

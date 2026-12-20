@@ -37,6 +37,64 @@ const editForm = ref({
   maxDefenseValue: 10
 })
 
+const showIncomeModal = ref(false)
+const incomeStats = ref({
+  weekIncome: 0,
+  monthIncome: 0,
+  weekBestDay: '',
+  weekBestAmount: 0,
+  monthBestDay: '',
+  monthBestAmount: 0
+})
+
+const computeIncomeStats = () => {
+  const now = new Date()
+  const today = now.getDay() // 0=Sun, 1=Mon, ..., 6=Sat
+
+  // This week's Monday
+  const monday = new Date(now)
+  const diff = today === 0 ? 6 : today - 1
+  monday.setDate(now.getDate() - diff)
+  monday.setHours(0, 0, 0, 0)
+
+  // This month's first day
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+
+  let weekIncome = 0
+  let monthIncome = 0
+  let weekBest: Record | null = null
+  let monthBest: Record | null = null
+
+  for (const r of records.value) {
+    const d = new Date(r.date)
+
+    if (d >= monday && d <= now && r.balanceChange > 0) {
+      weekIncome += r.balanceChange
+      if (!weekBest || r.balanceChange > weekBest.balanceChange) {
+        weekBest = r
+      }
+    }
+
+    if (d >= monthStart && d <= now && r.balanceChange > 0) {
+      monthIncome += r.balanceChange
+      if (!monthBest || r.balanceChange > monthBest.balanceChange) {
+        monthBest = r
+      }
+    }
+  }
+
+  incomeStats.value = {
+    weekIncome,
+    monthIncome,
+    weekBestDay: weekBest ? weekBest.date : '',
+    weekBestAmount: weekBest ? weekBest.balanceChange : 0,
+    monthBestDay: monthBest ? monthBest.date : '',
+    monthBestAmount: monthBest ? monthBest.balanceChange : 0
+  }
+
+  showIncomeModal.value = true
+}
+
 const openEditModal = () => {
   if (userInfo.value) {
     editForm.value.maxHealthPoints = userInfo.value.maxHealthPoints
@@ -195,6 +253,9 @@ onUnmounted(() => {
           <div class="magic-page-header__subtitle">冒险者的财务总览</div>
         </div>
       </div>
+      <div class="magic-page-header__right">
+        <button class="magic-btn magic-btn--small" @click="computeIncomeStats">◈ 收入统计</button>
+      </div>
     </div>
 
     <!-- Stats row -->
@@ -265,6 +326,37 @@ onUnmounted(() => {
       </div>
     </template>
   </NModal>
+
+  <!-- Income Stats Modal -->
+  <NModal v-model:show="showIncomeModal" preset="card" title="◈ 收入统计" style="max-width: 480px; width: 90vw">
+    <div class="income-stats">
+      <div class="income-section">
+        <div class="income-section__title">本周收入</div>
+        <div class="income-section__value">{{ incomeStats.weekIncome.toLocaleString() }} <span class="income-unit">金币</span></div>
+      </div>
+      <div class="income-section">
+        <div class="income-section__title">本月收入</div>
+        <div class="income-section__value">{{ incomeStats.monthIncome.toLocaleString() }} <span class="income-unit">金币</span></div>
+      </div>
+      <div class="income-divider"></div>
+      <div class="income-highlight" v-if="incomeStats.weekBestDay">
+        <div class="income-highlight__label">本周收入最高</div>
+        <div class="income-highlight__detail">{{ incomeStats.weekBestDay }} — <strong>{{ incomeStats.weekBestAmount.toLocaleString() }}</strong> 金币</div>
+      </div>
+      <div class="income-highlight" v-else>
+        <div class="income-highlight__label">本周收入最高</div>
+        <div class="income-highlight__detail" style="color: var(--text-muted)">暂无记录</div>
+      </div>
+      <div class="income-highlight" v-if="incomeStats.monthBestDay">
+        <div class="income-highlight__label">本月收入最高</div>
+        <div class="income-highlight__detail">{{ incomeStats.monthBestDay }} — <strong>{{ incomeStats.monthBestAmount.toLocaleString() }}</strong> 金币</div>
+      </div>
+      <div class="income-highlight" v-else>
+        <div class="income-highlight__label">本月收入最高</div>
+        <div class="income-highlight__detail" style="color: var(--text-muted)">暂无记录</div>
+      </div>
+    </div>
+  </NModal>
 </template>
 
 <style scoped>
@@ -282,5 +374,76 @@ onUnmounted(() => {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   margin-bottom: 6px;
+}
+
+.income-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.income-section {
+  text-align: center;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.income-section__title {
+  font-size: 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.income-section__value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  font-family: var(--font-display);
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(201, 168, 76, 0.2);
+}
+
+.income-unit {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.income-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-gold-dim), transparent);
+  margin: 4px 0;
+}
+
+.income-highlight {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.income-highlight__label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.income-highlight__detail {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.income-highlight__detail strong {
+  color: var(--gold);
 }
 </style>

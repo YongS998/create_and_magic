@@ -2,7 +2,7 @@ import axios from 'axios'
 import router from '../router'
 
 const instance = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  baseURL: '/api',
   timeout: 120000
 })
 
@@ -10,7 +10,7 @@ instance.interceptors.request.use(
   config => {
     const token = localStorage.getItem('token')
     if (token) {
-      config.headers['satoken'] = token
+      config.headers['Authorization'] = "Bearer "+token
     }
     return config
   },
@@ -30,6 +30,11 @@ instance.interceptors.response.use(
       localStorage.removeItem('userId')
       window.dispatchEvent(new Event('storage'))
       router.push('/login')
+    }
+    if (error.response?.status === 403) {
+      const message = error.response.data?.message || '无权限操作'
+      console.warn('权限拒绝:', message)
+      window.dispatchEvent(new CustomEvent('api-error', { detail: { message, status: 403 } }))
     }
     console.error('请求错误:', error)
     return Promise.reject(error)

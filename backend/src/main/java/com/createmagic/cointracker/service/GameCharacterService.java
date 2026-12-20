@@ -22,7 +22,7 @@ public class GameCharacterService {
         LambdaQueryWrapper<GameCharacter> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(GameCharacter::getUserId, userId)
                 .eq(GameCharacter::getDeleted, 0)
-                .orderByDesc(GameCharacter::getCreatedAt);
+                .orderByAsc(GameCharacter::getSort);
         return gameCharacterMapper.selectList(wrapper).stream()
                 .map(this::convertToDTO)
                 .toList();
@@ -30,9 +30,15 @@ public class GameCharacterService {
 
     public GameCharacterDTO create(GameCharacterDTO dto) {
         Long userId = StpUtil.getLoginIdAsLong();
+        LambdaQueryWrapper<GameCharacter> wrapper = new LambdaQueryWrapper<GameCharacter>().eq(GameCharacter::getUserId, userId);
+        Long count = gameCharacterMapper.selectCount(wrapper);
+        if (count == null || count <= 0){
+            count = 0L;
+        }
         GameCharacter character = new GameCharacter();
         character.setUserId(userId);
         character.setName(dto.getName());
+        character.setSort(count.intValue());
         gameCharacterMapper.insert(character);
         return convertToDTO(character);
     }
