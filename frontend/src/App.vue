@@ -53,17 +53,13 @@ const navGroups: NavGroup[] = [
     label: '概览',
     items: [
       { label: '首页', icon: '◈', key: '/' },
-      { label: '记账', icon: '◎', key: '/record', moduleCode: 'coin_record' },
-      { label: '历史记录', icon: '◉', key: '/history', moduleCode: 'coin_record' },
       { label: '便签本', icon: '✎', key: '/note' }
     ]
   },
   {
     label: '游戏进度',
     items: [
-      { label: '游戏目标', icon: '◆', key: '/goal', moduleCode: 'game_goal' },
       { label: '传说任务', icon: '◇', key: '/legendary', moduleCode: 'legendary_quest' },
-      { label: '宠物之心', icon: '♥', key: '/pet-heart', moduleCode: 'pet_heart' },
       { label: '角色管理', icon: '♢', key: '/character', moduleCode: 'character' }
     ]
   },
@@ -72,20 +68,6 @@ const navGroups: NavGroup[] = [
     items: [
       { label: '熔炉分类', icon: '▣', key: '/furnace-category', moduleCode: 'furnace' },
       { label: '熔炉时间', icon: '▤', key: '/furnace-record', moduleCode: 'furnace' }
-    ]
-  },
-  {
-    label: '钓鱼机器人',
-    items: [
-      { label: '诱饵球配方', icon: '▥', key: '/fishing-bait-recipe', moduleCode: 'fishing_robot' },
-      { label: '机器人位置', icon: '▦', key: '/fishing-robot-position', moduleCode: 'fishing_robot' },
-      { label: '钓鱼记录', icon: '▧', key: '/fishing-robot-record', moduleCode: 'fishing_robot' }
-    ]
-  },
-  {
-    label: '战斗复盘',
-    items: [
-      { label: '错误记录', icon: '⚔', key: '/combat-mistake' }
     ]
   }
 ]

@@ -20,34 +20,10 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true }
   },
   {
-    path: '/record',
-    name: 'Record',
-    component: () => import('../views/Record.vue'),
-    meta: { requiresAuth: true, moduleCode: 'coin_record' }
-  },
-  {
-    path: '/history',
-    name: 'History',
-    component: () => import('../views/History.vue'),
-    meta: { requiresAuth: true, moduleCode: 'coin_record' }
-  },
-  {
-    path: '/goal',
-    name: 'Goal',
-    component: () => import('../views/Goal.vue'),
-    meta: { requiresAuth: true, moduleCode: 'game_goal' }
-  },
-  {
     path: '/legendary',
     name: 'Legendary',
     component: () => import('../views/Legendary.vue'),
     meta: { requiresAuth: true, moduleCode: 'legendary_quest' }
-  },
-  {
-    path: '/pet-heart',
-    name: 'PetHeart',
-    component: () => import('../views/PetHeart.vue'),
-    meta: { requiresAuth: true, moduleCode: 'pet_heart' }
   },
   {
     path: '/furnace-category',
@@ -68,34 +44,14 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, moduleCode: 'character' }
   },
   {
-    path: '/fishing-bait-recipe',
-    name: 'FishingBaitRecipe',
-    component: () => import('../views/FishingRobotBaitRecipe.vue'),
-    meta: { requiresAuth: true, moduleCode: 'fishing_robot' }
-  },
-  {
-    path: '/fishing-robot-position',
-    name: 'FishingRobotPosition',
-    component: () => import('../views/FishingRobotPosition.vue'),
-    meta: { requiresAuth: true, moduleCode: 'fishing_robot' }
-  },
-  {
-    path: '/fishing-robot-record',
-    name: 'FishingRobotRecord',
-    component: () => import('../views/FishingRobotRecord.vue'),
-    meta: { requiresAuth: true, moduleCode: 'fishing_robot' }
-  },
-  {
     path: '/note',
     name: 'Note',
     component: () => import('../views/Note.vue'),
     meta: { requiresAuth: true }
   },
   {
-    path: '/combat-mistake',
-    name: 'CombatMistake',
-    component: () => import('../views/CombatMistake.vue'),
-    meta: { requiresAuth: true }
+    path: '/:pathMatch(.*)*',
+    redirect: '/'
   }
 ]
 

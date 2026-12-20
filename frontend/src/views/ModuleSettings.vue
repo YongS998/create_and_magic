@@ -26,12 +26,8 @@ interface ModuleDisplay {
 }
 
 const moduleDisplayList: ModuleDisplay[] = [
-  { code: 'coin_record', name: '金币记账', description: '记录每日金币收支', pages: ['记账', '历史记录'] },
-  { code: 'game_goal', name: '游戏目标', description: '追踪开礼盒/攒物资目标', pages: ['游戏目标'] },
   { code: 'legendary_quest', name: '传说任务', description: '记录每日传说任务完成情况', pages: ['传说任务'] },
-  { code: 'pet_heart', name: '宠物之心', description: '记录宠物之心获取情况', pages: ['宠物之心'] },
   { code: 'furnace', name: '熔炉工坊', description: '管理熔炉分类和熔炼记录', pages: ['熔炉分类', '熔炉时间'] },
-  { code: 'fishing_robot', name: '钓鱼机器人', description: '诱饵球配方和钓鱼记录', pages: ['诱饵球配方', '机器人位置', '钓鱼记录'] },
   { code: 'character', name: '角色管理', description: '管理游戏角色', pages: ['角色管理'] }
 ]
 

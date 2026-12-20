@@ -1,16 +1,19 @@
-# Create & Magic - 金币记账与游戏目标管理
+# Create & Magic - 游戏记录管理
 
-一个面向《创造与魔法》玩家的综合管理工具，支持金币记账、游戏目标追踪、传说任务统计、宠物之心记录和熔炉工厂管理。
+一个面向《创造与魔法》玩家的精简游戏记录工具，目前包含传说任务、角色管理、熔炉工坊与便签本。
 
 ## 功能特性
 
-- **金币记账** - 记录每日金币收支，支持历史查询和趋势图表
-- **游戏目标** - 追踪开礼盒/攒物资目标，自动计算进度和所需金币
-- **传说任务** - 记录每日传说任务完成情况，按角色和日期统计
-- **宠物之心** - 记录宠物之心获取情况，支持多角色统计
-- **熔炉工厂** - 管理熔炉分类，记录各熔炉熔炼材料所需的燃料消耗
-- **数据可视化** - 基于 ECharts 的图表展示，直观了解数据趋势
-- **用户系统** - 支持注册、登录，多用户数据隔离
+- **传说任务** - 记录每日传说任务，按角色/日期统计，支持派遣期与月度概率分析
+- **角色管理** - 管理游戏角色及其派遣期
+- **熔炉工坊** - 管理熔炉分类，记录各熔炉的熔炼材料与燃料消耗
+- **便签本** - 记录个人便签
+- **菜单设置** - 可对传说任务、熔炉工坊、角色管理模块分别开关查看/写入权限
+- **用户系统** - 支持注册、登录（Sa-Token JWT），多用户数据隔离
+- **主题切换** - 深色 / 浅色主题
+- **数据可视化** - 基于 ECharts 的传说任务统计图表
+
+> 已移除：金币记账、历史记录、游戏目标、宠物之心、钓鱼机器人（诱饵球配方、机器人位置、钓鱼记录）、战斗复盘（错误记录）。已有数据库中的旧表和历史数据不会自动删除。
 
 ## 技术栈
 
@@ -45,7 +48,10 @@ create_and_magic/
 │   │   └── service/          # 业务逻辑
 │   ├── src/main/resources/
 │   │   ├── sql/init.sql      # 数据库初始化脚本
-│   │   └── application.yml   # 应用配置
+│   │   ├── static/           # 前端构建产物
+│   │   ├── application.yml
+│   │   ├── application-dev.yml
+│   │   └── application-prod.yml
 │   └── pom.xml
 ├── frontend/                 # Vue 前端
 │   ├── src/
@@ -54,8 +60,6 @@ create_and_magic/
 │   │   ├── utils/            # 工具函数
 │   │   └── App.vue
 │   └── package.json
-├── start.bat                 # 一键启动脚本
-├── stop.bat                  # 一键停止脚本
 └── .gitignore
 ```
 
@@ -70,24 +74,18 @@ create_and_magic/
 
 ### 1. 初始化数据库
 
-创建 MySQL 数据库并执行初始化脚本：
+创建 MySQL 数据库并执行初始化脚本，脚本会创建当前功能所需的全部表：
 
 ```sql
 -- 脚本位于 backend/src/main/resources/sql/init.sql
 source backend/src/main/resources/sql/init.sql
 ```
 
+旧数据库升级时按需执行 `backend/src/main/resources/sql/` 下仍然保留的迁移脚本。
+
 ### 2. 配置后端
 
-修改 `backend/src/main/resources/application.yml` 中的数据库连接信息：
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/create_and_magic?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: your_username
-    password: your_password
-```
+开发环境配置在 `backend/src/main/resources/application-dev.yml`（默认连接本机 MySQL），按需修改数据库连接信息即可。
 
 ### 3. 启动后端
 
@@ -114,19 +112,14 @@ npm run dev
 
 前端服务运行在 http://localhost:5173
 
-### 一键启动（Windows）
-
-直接运行项目根目录下的 `start.bat` 即可同时启动前后端服务。
-
 ## 页面预览
 
 | 页面 | 说明 |
 |------|------|
-| 首页 | 用户信息总览、金币余额、每日收支图表 |
-| 记账 | 金币收支快速录入 |
-| 历史记录 | 金币变动历史列表 |
-| 游戏目标 | 礼盒/物资目标管理，进度追踪 |
-| 传说任务 | 传说任务每日记录与统计 |
-| 宠物之心 | 宠物之心获取记录与统计 |
+| 首页 | 工作台快捷入口 |
+| 传说任务 | 传说任务每日记录、统计与月度概率分析 |
+| 角色管理 | 游戏角色与派遣期管理 |
 | 熔炉分类 | 管理熔炉类型（魔法熔炉、普通熔炉、采集工厂等） |
-| 熔炉时间 | 按分类归档管理各熔炉的燃料消耗记录 |
+| 熔炉时间 | 按分类管理各熔炉的熔炼材料与燃料消耗记录 |
+| 便签本 | 个人便签记录 |
+| 菜单设置 | 按模块开关查看/写入权限 |
